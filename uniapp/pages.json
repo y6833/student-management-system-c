@@ -1,55 +1,142 @@
 {
-	"pages": [
-		{
-			"path" : "pages/login/login",
-			"style" : 
-			{
-				"navigationBarTitleText" : "登录页",
-				"enablePullDownRefresh" : true
-			}
-		},
-		{
-			"path": "pages/index/index",
-			"style": {
-				"navigationBarTitleText": "首页",
-				"enablePullDownRefresh" : true,
-				"h5": {
-					"pullToRefresh": {
-						"color": "#007aff"
-					}
-				}
-			}
-		},
-		{
-			"path" : "pages/person/person",
-			"style" : 
-			{
-				"navigationBarTitleText" : "",
-				"enablePullDownRefresh" : false
-			}
-		},
-		{
-			"path" : "pages/scores_student/scores_student",
-			"style" : 
-			{
-				"navigationBarTitleText" : "",
-				"enablePullDownRefresh" : false
-			}
-		},
-		{
-			"path" : "pages/exam_details/exam_details",
-			"style" : 
-			{
-				"navigationBarTitleText" : "考试详情",
-				"enablePullDownRefresh" : false
-			}
-		}
-	],
-	"globalStyle": {
-		"navigationBarTextStyle": "black",
-		"navigationBarTitleText": "闲学app",
-		"navigationBarBackgroundColor": "#F8F8F8",
-		"backgroundColor": "#F8F8F8"
-	},
-	"uniIdRouter": {}
+  "pages": [
+    {
+      "path": "pages/login/login",
+      "style": {
+        "navigationBarTitleText": "闲学",
+        "navigationStyle": "custom",
+        "enablePullDownRefresh": false
+      }
+    },
+    {
+      "path": "pages/index/index",
+      "style": {
+        "navigationBarTitleText": "学习首页",
+        "navigationStyle": "custom",
+        "enablePullDownRefresh": true,
+        "h5": {
+          "pullToRefresh": {
+            "color": "#315bff"
+          }
+        }
+      }
+    },
+    {
+      "path": "pages/person/person",
+      "style": {
+        "navigationBarTitleText": "个人资料",
+        "enablePullDownRefresh": false
+      }
+    },
+    {
+      "path": "pages/scores_student/scores_student",
+      "style": {
+        "navigationBarTitleText": "考试成绩",
+        "enablePullDownRefresh": false
+      }
+    },
+    {
+      "path": "pages/exam_details/exam_details",
+      "style": {
+        "navigationBarTitleText": "考试详情",
+        "enablePullDownRefresh": false
+      }
+    },
+    {
+      "path": "pages/practice/index",
+      "style": { "navigationBarTitleText": "随堂练习", "enablePullDownRefresh": true }
+    },
+    {
+      "path": "pages/mistakes/index",
+      "style": { "navigationBarTitleText": "智能错题本" }
+    },
+    {
+      "path": "pages/study_report/index",
+      "style": { "navigationBarTitleText": "个人学情报告", "enablePullDownRefresh": true }
+    },
+    {
+      "path": "pages/inbox/index",
+      "style": { "navigationBarTitleText": "消息中心", "enablePullDownRefresh": true }
+    },
+    {
+      "path": "pages/group_chat/list",
+      "style": {
+        "navigationBarTitleText": "班级群聊",
+        "enablePullDownRefresh": true
+      }
+    },
+    {
+      "path": "pages/group_chat/room",
+      "style": {
+        "navigationBarTitleText": "群聊室",
+        "enablePullDownRefresh": false
+      }
+    },
+    {
+      "path": "pages/ai_tutoring/index",
+      "style": {
+        "navigationBarTitleText": "AI 伴学辅导",
+        "enablePullDownRefresh": false
+      }
+    },
+    {
+      "path": "pages/learning_center/index",
+      "style": {
+        "navigationBarTitleText": "学习中心",
+        "enablePullDownRefresh": false
+      }
+    },
+    {
+      "path": "pages/growth/index",
+      "style": {
+        "navigationBarTitleText": "我的成长",
+        "enablePullDownRefresh": true
+      }
+    }
+  ],
+  "globalStyle": {
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "闲学",
+    "navigationBarBackgroundColor": "#f5f7fe",
+    "backgroundColor": "#f5f7fe"
+  },
+  "uniIdRouter": {},
+  "tabBar": {
+    "color": "#647494",
+    "selectedColor": "#2753ea",
+    "borderStyle": "white",
+    "backgroundColor": "#ffffff",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "text": "首页",
+        "iconPath": "static/tab-home.svg",
+        "selectedIconPath": "static/tab-home-on.svg"
+      },
+      {
+        "pagePath": "pages/learning_center/index",
+        "text": "学习",
+        "iconPath": "static/tab-learn.svg",
+        "selectedIconPath": "static/tab-learn-on.svg"
+      },
+      {
+        "pagePath": "pages/ai_tutoring/index",
+        "text": "AI 伴学",
+        "iconPath": "static/campus-flight.webp",
+        "selectedIconPath": "static/campus-flight.webp"
+      },
+      {
+        "pagePath": "pages/growth/index",
+        "text": "成长",
+        "iconPath": "static/tab-growth.svg",
+        "selectedIconPath": "static/tab-growth-on.svg"
+      },
+      {
+        "pagePath": "pages/person/person",
+        "text": "我的",
+        "iconPath": "static/tab-profile.svg",
+        "selectedIconPath": "static/profile-icon.svg"
+      }
+    ]
+  }
 }

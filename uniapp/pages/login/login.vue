@@ -1,227 +1,146 @@
 <template>
-  <div class="login-container">
-    <el-form
-      :rules="rules"
-      :model="user"
-      class="login-content"
-      shadow="hover"
-      ref="userForm"
+  <view class="study login">
+    <view class="row"
+      ><view class="wordmark"><image src="/static/flight.svg" mode="aspectFit" />闲学</view
+      ><text class="role">学生端</text></view
     >
-      <h2>欢迎登录</h2>
-      <el-form-item prop="username">
-        <el-input
-          type="text"
-          placeholder="用户名"
-          v-model="user.username"
-          class="login-input"
-          prefix-icon="el-icon-user"
-        ></el-input>
-      </el-form-item>
-      <el-form-item prop="password">
-        <el-input
-          type="password"
-          placeholder="密码"
-          v-model="user.password"
-          class="login-input"
-          prefix-icon="el-icon-lock"
-          @keyup.enter.native="login"
-        ></el-input>
-      </el-form-item>
-      <el-button @click="login" type="primary" class="login-button"
-        >登录</el-button
-      >
-    </el-form>
-  </div>
+    <view class="cover flight-sky"
+      ><image class="mascot" src="/static/campus-flight.webp" mode="aspectFit" aria-hidden="true"
+    /></view>
+    <view class="title">欢迎回来</view>
+    <view class="muted">登录后查看课表、成绩与教师评语</view>
+    <form class="form" @submit="login">
+      <label for="user">账号</label>
+      <input
+        id="user"
+        v-model.trim="username"
+        name="username"
+        autocomplete="username"
+        placeholder="请输入学生账号"
+        confirm-type="next"
+      />
+      <label for="pass">密码</label>
+      <input
+        id="pass"
+        v-model="password"
+        name="password"
+        autocomplete="current-password"
+        password
+        placeholder="请输入密码"
+        confirm-type="done"
+        @confirm="login"
+      />
+      <view class="error" role="alert">{{ error }}</view>
+      <button class="primary" :disabled="busy" :loading="busy" form-type="submit">
+        {{ busy ? '正在登录…' : retry ? '重新登录' : '登录' }}
+      </button>
+    </form>
+    <ServerPicker :disabled="busy"/>
+  </view>
 </template>
-
 <script>
-import request from "../../utils/request";
-import {loginInfo} from '@/api/login'
+import ServerPicker from '@/components/ServerPicker.vue'
+import { loginInfo } from '@/api/login'
 export default {
-  data() {
-    return {
-      user: {
-        username: "",
-        password: "",
-      },
-      rules: {
-        username: [
-          { required: true, message: "用户名不能为空", trigger: "blur" },
-          { min: 1, max: 16, message: "用户名长度在6-16之间", trigger: "blur" },
-        ],
-        password: [
-          { required: true, message: "密码不能为空", trigger: "blur" },
-          { min: 6, max: 16, message: "密码长度在6-16之间", trigger: "blur" },
-        ],
-      },
-    };
-  },
+  components:{ServerPicker},
+  data: () => ({ username: '', password: '', busy: false, retry:false, error: '' }),
   methods: {
-    login() {
-      this.$refs["userForm"].validate(async (valid) => {
-        if (valid) {
-          //表单校验合法
-          // 假设在这里进行登录验证
-          if (this.user.username == "") {
-            this.$message.error("用户名不能为空");
-          } else if (this.user.password == "") {
-            this.$message.error("密码不能为空");
-          } else {
-            const res = await loginInfo(this.user)
-            if (res.code == 200) {
-              localStorage.setItem("user", JSON.stringify(res.data)); //将用户信息存入浏览器
-                this.$router.push("../../pages/index/index");
-                this.$message.success("登录成功");
-              } else {
-                this.$message.error(res.msg);
-              }
-
-          }
+    async login() {
+      if (this.busy) return
+      if (!this.username || !this.password) {
+        this.error = '请填写账号和密码'
+        return
+      }
+      this.retry = false
+      this.busy = true
+      this.error = ''
+      try {
+        const res = await loginInfo({ username: this.username, password: this.password })
+        if (Number(res.code) !== 200 || !res.data.token) {
+          this.error = res.msg || res.message || '请核对账号和密码'
+          return
         }
-      });
+        const user = { ...res.data }
+        delete user.password
+        localStorage.setItem('user', JSON.stringify(user))
+        uni.reLaunch({ url: '/pages/index/index' })
+      } catch {
+        this.retry = true
+        this.error = '连接失败，请检查网络和服务器地址后重试'
+      } finally {
+        this.busy = false
+      }
     },
   },
-};
+}
 </script>
 
-<style>
-.login-container {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  min-height: 100vh;
-  background-image: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  position: relative;
-  overflow: hidden;
+<style scoped>
+.login {
+  max-width: 500px;
+  padding: calc(21px + var(--status-bar-height, 0px) + env(safe-area-inset-top)) 24px
+    calc(38px + env(safe-area-inset-bottom));
 }
-
-.login-container::before {
-  content: '';
-  position: absolute;
-  width: 200%;
-  height: 200%;
-  top: -50%;
-  left: -50%;
-  z-index: 0;
-  background: url("/static/login/login.jpg") center center;
-  background-size: cover;
-  animation: rotate 30s linear infinite;
-  opacity: 0.1;
-}
-
-@keyframes rotate {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.login-content {
-  position: relative;
-  width: 400px;
-  background: rgba(255, 255, 255, 0.95);
-  padding: 40px;
-  border-radius: 20px;
-  box-shadow: 0 15px 35px rgba(0, 0, 0, 0.2);
-  backdrop-filter: blur(10px);
-  transform: translateY(0);
-  transition: all 0.3s ease;
-}
-
-.login-content:hover {
-  transform: translateY(-5px);
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
-}
-
-h2 {
-  color: #303133;
-  text-align: center;
-  font-size: 28px;
-  font-weight: 600;
-  margin-bottom: 30px;
-  background: linear-gradient(45deg, #667eea, #764ba2);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-:deep(.el-input__inner) {
-  height: 45px;
-  line-height: 45px;
-  border-radius: 25px;
-  background: #f5f7fa;
-  border: 2px solid transparent;
-  padding-left: 45px;
-  transition: all 0.3s ease;
-}
-
-:deep(.el-input__inner:focus) {
-  background: #fff;
-  border-color: #667eea;
-  box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.2);
-}
-
-:deep(.el-input__prefix) {
-  left: 15px;
-}
-
-:deep(.el-form-item) {
-  margin-bottom: 25px;
-}
-
-:deep(.el-form-item__error) {
-  padding-left: 15px;
-}
-
-.login-button {
-  width: 100%;
-  height: 45px;
-  border-radius: 25px;
-  font-size: 16px;
-  font-weight: 500;
-  background-image: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  border: none;
-  color: white;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  margin-top: 20px;
-}
-
-.login-button:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 7px 14px rgba(102, 126, 234, 0.4);
-}
-
-.login-button:active {
-  transform: translateY(1px);
-}
-
-:deep(.el-message) {
-  min-width: 300px;
-  padding: 15px 20px;
-  border-radius: 10px;
-}
-
-:deep(.el-message--success) {
-  background: #f0f9eb;
-  border-color: #e1f3d8;
-}
-
-:deep(.el-message--error) {
-  background: #fef0f0;
-  border-color: #fde2e2;
-}
-
-:deep(.el-message__content) {
+.role {
+  color: var(--muted);
   font-size: 14px;
-  line-height: 1;
 }
-
-@media (max-width: 480px) {
-  .login-content {
-    width: 90%;
-    padding: 30px 20px;
+.cover {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: clamp(155px, 26vh, 264px);
+  margin: 19px 0 28px;
+  border-radius: 24px;
+  box-shadow: 0 12px 26px #345df41a;
+}
+.mascot {
+  width: 92%;
+  height: 96%;
+}
+.title {
+  font-size: 27px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+.form {
+  display: block;
+  margin-top: 26px;
+}
+label {
+  display: block;
+  margin: 18px 0 9px;
+  font-size: 14px;
+  font-weight: 600;
+}
+input {
+  border: 1px solid #dce3f5;
+  background: white;
+  border-radius: 14px;
+  padding: 0 15px;
+  height: 50px;
+  font-size: 16px;
+}
+input:focus-within {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px #dce6ff;
+}
+.error {
+  color: #bc371f;
+  font-size: 14px;
+  min-height: 24px;
+  margin: 8px 0;
+}
+@media (max-height: 675px) {
+  .cover {
+    height: 138px;
+    margin: 14px 0 18px;
+  }
+  .form {
+    margin-top: 12px;
+  }
+  label {
+    margin: 12px 0 6px;
   }
 }
 </style>

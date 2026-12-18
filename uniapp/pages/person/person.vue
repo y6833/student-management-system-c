@@ -1,317 +1,267 @@
 <template>
-  <view class="container">
+  <view class="study profile">
     <view class="avatar">
-      <image :src="user.avatar" @tap="chooseImage"></image>
+      <image
+        :src="user.avatar || '/static/profile-icon.svg'"
+        mode="aspectFill"
+        aria-label="更换头像"
+        @tap="chooseImage"
+      ></image>
     </view>
-    <view class="nickname">
-      <text class="nickname-text" @click="stuInfo.name = true">{{
-        student.name
-      }}</text>
-    </view>
-    <el-dialog title="姓名" :visible.sync="stuInfo.name">
-      <el-input v-model="student.name" placeholder="请输姓名"></el-input>
-    </el-dialog>
+    <button class="nickname" @click="edit({ key: 'name', title: '姓名' })">
+      {{ student.name || user.name || '填写姓名'
+      }}<text aria-hidden="true"> ✎</text>
+    </button>
     <view class="info">
-      <view class="item">
-        <text class="item-title">学号</text>
-        <text class="item-value">{{ student.id }}</text>
-      </view>
-
-      <view class="item" @click="stuInfo.gender = true">
-        <text class="item-title">性别</text>
-        <text class="item-value">{{ student.gender }}</text>
-      </view>
-      <el-dialog title="性别" :visible.sync="stuInfo.gender">
-        <el-radio-group v-model="student.gender">
-          <el-radio label="男"></el-radio>
-          <el-radio label="女"></el-radio>
-        </el-radio-group>
-      </el-dialog>
-      <view class="item">
-        <text class="item-title">年级</text>
-        <text class="item-value">{{ student.grade }}</text>
-      </view>
-      <view class="item">
-        <text class="item-title">班级</text>
-        <text class="item-value">{{ student.classId }}</text>
-      </view>
-      <view class="item" v-if="student.major">
-        <text class="item-title">专业</text>
-        <text class="item-value">{{ student.major }}</text>
-      </view>
-      <view class="item" @click="stuInfo.password = true">
-        <text class="item-title">密码</text>
-        <text class="item-value">{{ student.password }}</text>
-      </view>
-      <el-dialog title="密码" :visible.sync="stuInfo.password">
-        <el-input v-model="student.password" placeholder="请输密码"></el-input>
-      </el-dialog>
-      <view class="item" @click="stuInfo.birthday = true">
-        <text class="item-title">生日</text>
-        <text class="item-value">{{ student.birthday }}</text>
-      </view>
-      <el-dialog title="生日" :visible.sync="stuInfo.birthday">
-        <view>
-          <el-date-picker
-            type="date"
-            placeholder="选择日期"
-            v-model="student.birthday"
-            style="width: 100%"
-          ></el-date-picker>
+      <view v-for="field in fields" :key="field.key">
+        <button v-if="field.editable" class="item editable" @click="edit(field)">
+          <text class="item-title">{{ field.title }}</text>
+          <text v-if="field.key === 'password'" class="item-value change">{{
+            student.password ? '已修改，待保存' : '修改密码'
+          }}</text>
+          <text v-else class="item-value" :class="{ empty: !student[field.key] }">{{
+            student[field.key] || '点击填写'
+          }}</text>
+          <text aria-hidden="true">›</text>
+        </button>
+        <view v-else class="item">
+          <text class="item-title">{{ field.title }}</text>
+          <text class="item-value">{{
+            student[field.key] || (field.key === 'id' ? user.roleId : '—')
+          }}</text>
         </view>
-      </el-dialog>
-      <view class="item" @click="stuInfo.email = true">
-        <text class="item-title">邮箱</text>
-        <text class="item-value">{{ student.email }}</text>
       </view>
-      <el-dialog title="邮箱" :visible.sync="stuInfo.email">
-        <el-input v-model="student.email" placeholder="请输邮箱"></el-input>
-      </el-dialog>
-      <view class="item" @click="stuInfo.phone = true">
-        <text class="item-title">电话</text>
-        <text class="item-value">{{ student.phone }}</text>
-      </view>
-      <el-dialog title="电话" :visible.sync="stuInfo.phone">
-        <el-input v-model="student.phone" placeholder="请输电话"></el-input>
-      </el-dialog>
-      <view class="item" @click="stuInfo.address = true">
-        <text class="item-title">地址</text>
-        <text class="item-value">{{ student.address }}</text>
-      </view>
-      <el-dialog title="地址" :visible.sync="stuInfo.address">
-        <el-input v-model="student.address" placeholder="请输地址"></el-input>
-      </el-dialog>
     </view>
+    <view v-if="editing" class="veil" @click.self="editing=false">
+      <view class="editor">
+        <view class="heading">{{ field.title }}</view>
+        <picker v-if="field.key==='gender'" :range="['男','女']" :value="draft==='女'?1:0" @change="draft=Number($event.detail.value)===1?'女':'男'">
+          <view>{{ draft || '请选择性别' }} ▾</view>
+        </picker>
+        <picker v-else-if="field.key==='birthday'" mode="date" :value="draft" @change="draft=$event.detail.value">
+          <view>{{ draft || '请选择生日' }} ▾</view>
+        </picker>
+        <input v-else v-model="draft" :password="field.key==='password'" :placeholder="'请输入'+field.title" @confirm="confirmEdit"/>
+        <view class="actions"><button @click="editing=false;draft=''">取消</button><button class="save" @click="confirmEdit">确定</button></view>
+      </view>
+    </view>
+    <button v-if="androidApp" class="update-btn" @click="checkUpdate(true)">检查版本更新　›</button>
+    <ServerPicker :disabled="saving"/>
     <view class="modify">
-      <el-button type="danger" class="modify-btn" @click="logOut"
-        >退出</el-button
-      >
-      <el-button type="success" class="modify-btn" @click="save"
-        >保存</el-button
+      <button plain class="modify-btn" @click="logOut">退出登录</button>
+      <button type="primary" class="modify-btn save" :loading="saving" @click="save"
+        >保存修改</button
       >
     </view>
   </view>
 </template>
 
 <script>
-import moment from "moment";
-import { updataUser } from "@/api/user";
-import { getStuByRoleId,updatastudent } from "@/api/student";
+import { checkUpdate } from '@/utils/update'
+import { configurable } from '@/utils/endpoint'
+import ServerPicker from '@/components/ServerPicker.vue'
+import { apiBase, currentUser } from '@/utils/request'
+import { updataUser } from '@/api/user'
+import { getStuByRoleId, updatastudent } from '@/api/student'
 export default {
+  components:{ServerPicker},
   data() {
     return {
-      imageUrl:"",
+      androidApp: configurable,
+      saving: false,
+      imageUrl: '',
       user: {},
       student: {},
-      stuInfo: {
-        name: false,
-        password: false,
-        birthday: false,
-        email: false,
-        phone: false,
-        address: false,
-        gender: false,
-      },
-    };
+      editing: false,
+      field: {},
+      draft: '',
+      fields: [
+        { key: 'id', title: '学号' },
+        { key: 'gender', title: '性别', editable: true },
+        { key: 'grade', title: '年级' },
+        { key: 'classId', title: '班级' },
+        { key: 'major', title: '专业' },
+        { key: 'password', title: '密码', editable: true },
+        { key: 'birthday', title: '生日', editable: true },
+        { key: 'email', title: '邮箱', editable: true },
+        { key: 'phone', title: '电话', editable: true },
+        { key: 'address', title: '地址', editable: true },
+      ],
+    }
   },
   mounted() {
-    this.user = localStorage.getItem("user")
-      ? JSON.parse(localStorage.getItem("user"))
-      : {};
-    this.getStudentInfo();
+    this.user = currentUser()
+    this.getStudentInfo()
   },
   methods: {
+    checkUpdate,
     chooseImage() {
-    // 调用uni.chooseImage API选择图片
-    uni.chooseImage({
-      count: 1, // 默认9，设置图片的数量
-      sizeType: ['original', 'compressed'], // 可以指定是原图还是压缩图，默认二者都有
-      sourceType: ['album', 'camera'], // 可以指定来源是相册还是相机，默认二者都有
-      success: res => {
-        // 返回选定图片的临时文件路径列表
-        this.imageUrl = res.tempFilePaths[0];
-        this.uploadImage(); // 上传图片
-      }
-    });
-  },
-  uploadImage() {
-    // 调用uni.uploadFile API上传图片
-    uni.uploadFile({
-      url: 'http://localhost:9001/sms/file/upload', // 服务器URL地址
-      filePath: this.imageUrl, // 需要上传的文件路径
-      name: 'file', // 文件对应的 key，开发者在服务器端通过这个 key 可以获取到文件二进制内容
-      formData: {
-        'user': 'test' // 其他额外的表单数据
-      },
-      success: res => {
-        // 上传成功后的回调函数
-        var obj = JSON.parse(res.data);
-        this.user.avatar = obj.data;
-        localStorage.setItem("user", JSON.stringify(this.user));
-      }
-    });
-  },
+      // 调用uni.chooseImage API选择图片
+      uni.chooseImage({
+        count: 1, // 默认9，设置图片的数量
+        sizeType: ['original', 'compressed'], // 可以指定是原图还是压缩图，默认二者都有
+        sourceType: ['album', 'camera'], // 可以指定来源是相册还是相机，默认二者都有
+        success: res => {
+          // 返回选定图片的临时文件路径列表
+          this.imageUrl = res.tempFilePaths[0]
+          this.uploadImage() // 上传图片
+        },
+      })
+    },
+    uploadImage() {
+      // 调用uni.uploadFile API上传图片
+      uni.uploadFile({
+        url: apiBase + '/file/upload', // 服务器URL地址
+        filePath: this.imageUrl, // 需要上传的文件路径
+        name: 'file', // 文件对应的 key，开发者在服务器端通过这个 key 可以获取到文件二进制内容
+        header: {token:this.user.token},
+        fail: () => uni.showToast({title:'头像上传失败',icon:'none'}),
+        success: res => {
+          let obj
+          try { obj=JSON.parse(res.data) } catch { obj=null }
+          if(Number(obj?.code)!==200 || !obj.data) return uni.showToast({title:'头像上传失败',icon:'none'})
+          this.user={...this.user, avatar:obj.data}
+          localStorage.setItem('user', JSON.stringify(this.user))
+        },
+      })
+    },
 
-    goModifyPage() {
-      uni.navigateTo({
-        url: "/pages/modify-info/modify-info",
-      });
+    edit(field) {
+      this.field = field
+      this.draft = this.student[field.key] || ''
+      this.editing = true
+    },
+    confirmEdit() {
+      this.student = { ...this.student, [this.field.key]: this.draft }
+      this.draft = ''
+      this.editing = false
     },
     async getStudentInfo() {
-      const res = await getStuByRoleId(this.user.roleId);
-      if (res.code == 200) {
-        this.student = res.data;
+      try {
+        const res = await getStuByRoleId(this.user.roleId)
+        if (Number(res.code) !== 200 || !res.data) throw new Error('资料加载失败')
+        this.student = { ...res.data }
+        delete this.student.password
+      } catch (e) {
+        uni.showToast({ title: e.message, icon: 'none' })
       }
     },
     async save() {
-      this.student.birthday = moment(this.student.birthday).add(1, "day");
-      const res = await updatastudent(this.student)
-      if(res.code == 200) {
-        const res1 = await updataUser(this.user);
-        if(res1.code == 200) {
-          uni.showToast({
-          title: "修改成功",
-          icon: "success",
-        });
+      if (!this.student.id || this.saving) return
+      this.saving = true
+      try {
+        const avatar = await updataUser({ avatar: this.user.avatar })
+        if (Number(avatar.code) !== 200) throw new Error('头像保存失败')
+        const res = await updatastudent(this.student)
+        if (Number(res.code) !== 200) throw new Error(res.msg || '资料保存失败')
+        if (this.student.password) {
+          this.logOut()
+          return
         }
+        uni.showToast({ title: '修改成功', icon: 'success' })
+      } catch (e) {
+        uni.showToast({ title: e.message, icon: 'none' })
+      } finally {
+        this.saving = false
       }
     },
     logOut() {
-      uni.navigateTo({
-        url: "/pages/login/login",
-      });
-      localStorage.removeItem("user");
+      localStorage.removeItem('user')
+      uni.reLaunch({ url: '/pages/login/login' })
     },
   },
-};
+}
 </script>
 
 <style scoped>
-.container {
-  padding: 20px;
-  background-color: #f5f7fa;
-  min-height: 100vh;
-}
-
 .avatar {
-  display: flex;
-  justify-content: center;
-  margin-bottom: 20px;
-  padding: 20px 0;
-}
-
-.avatar image {
-  width: 120px;
-  height: 120px;
-  border-radius: 60px;
-  border: 4px solid #fff;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
-  transition: all 0.3s ease;
-}
-
-.avatar image:hover {
-  transform: scale(1.05);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
-}
-
-.nickname {
   text-align: center;
-  margin-bottom: 30px;
 }
-
-.nickname-text {
-  font-size: 24px;
-  font-weight: 600;
-  color: #2c3e50;
+.avatar image {
+  border: 5px solid white;
+  border-radius: 50%;
+  background: var(--soft);
+  width: 80px;
+  height: 80px;
+  box-shadow: 0 5px 20px #2348c51c;
 }
-
+.study .nickname {
+  width: 100%;
+  gap: 9px;
+  font-size: 22px;
+  font-weight: bold;
+  margin: 4px 0 12px;
+}
 .info {
-  background: #fff;
-  border-radius: 12px;
-  padding: 15px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05);
+  background: white;
+  padding: 0 16px;
+  border-radius: 18px;
 }
-
-.item {
+.study .item {
+  border-radius: 0;
+  width: 100%;
+  font-size: 15px;
+  line-height: 1.45;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 15px;
-  border-bottom: 1px solid #ebeef5;
-  transition: all 0.3s ease;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
 }
-
-.item:last-child {
-  border-bottom: none;
+.study .item:last-child {
+  border: 0;
 }
-
-.item:hover {
-  background-color: #f8f9fb;
-  transform: translateX(5px);
-}
-
 .item-title {
-  color: #606266;
-  font-size: 16px;
-  font-weight: 500;
+  color: var(--muted);
+  flex-shrink: 0;
 }
-
 .item-value {
-  color: #303133;
-  font-size: 16px;
+  flex: 1;
+  text-align: right;
+  overflow-wrap: anywhere;
 }
-
-.modify {
-  margin-top: 30px;
+.editable i,
+.empty {
+  color: var(--muted);
+  font-size: 14px;
+}
+.nickname i {
+  font-size: 16px;
+  color: var(--blue);
+}
+.profile .actions {
   display: flex;
-  justify-content: space-between;
-  padding: 0 20px;
+  justify-content: flex-end;
+  gap: 12px;
 }
-
-.modify-btn {
-  width: 45%;
-  height: 40px;
-  border-radius: 20px;
-  font-size: 16px;
-  font-weight: 500;
-  transition: all 0.3s ease;
+.profile .actions .save {
+  background: var(--blue);
+  color: white;
 }
-
-.modify-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+.change {
+  color: var(--blue);
 }
-
-/* Dialog样式优化 */
-:deep(.el-dialog) {
-  border-radius: 12px;
-  overflow: hidden;
+.update-btn{margin-top:15px;background:#fff;color:#3158eb;font-size:14px;border-radius:14px;line-height:44px}.update-btn::after{border:0}
+.modify {
+  margin: 22px 0;
+  display: flex;
+  gap: 14px;
 }
-
-:deep(.el-dialog__header) {
-  background: #f5f7fa;
-  padding: 15px 20px;
+.modify .modify-btn {
+  flex: 1;
+  min-height: 46px;
+  border-radius: 13px;
+  background: white;
+  color: var(--ink);
 }
-
-:deep(.el-dialog__title) {
-  font-size: 18px;
-  font-weight: 600;
-  color: #2c3e50;
+.modify .save {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: white;
 }
-
-:deep(.el-dialog__body) {
-  padding: 30px 20px;
-}
-
-:deep(.el-input__inner) {
-  border-radius: 8px;
-}
-
-:deep(.el-radio) {
-  margin-right: 20px;
-}
-
-:deep(.el-button) {
-  border-radius: 8px;
-}
+.veil{position:fixed;inset:0;background:#0d1f4966;display:grid;place-items:center;z-index:10}
+.editor{width:min(360px,88vw);padding:20px;background:white;border-radius:20px;box-sizing:border-box}
+.editor input,.editor picker{margin:18px 0;background:#eff3ff;padding:12px;border-radius:12px}
+.actions button{margin:0;padding:0 22px;font-size:15px}
 </style>

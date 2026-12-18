@@ -1,0 +1,26 @@
+{
+  "name": "xianxue-student",
+  "version": "3.0.0",
+  "private": true,
+  "scripts": {
+    "build": "node stage.cjs && tsc --noEmit && uni build -p h5",
+    "dev": "node stage.cjs && uni -p h5"
+  },
+  "dependencies": {
+    "@dcloudio/uni-app": "3.0.0-5030920261208003",
+    "@dcloudio/uni-components": "3.0.0-5030920261208003",
+    "@dcloudio/uni-h5": "3.0.0-5030920261208003",
+    "axios": "^1.13.2",
+    "echarts": "5.6.0",
+    "vue": "3.4.21",
+    "vue-i18n": "9.14.5"
+  },
+  "devDependencies": {
+    "@dcloudio/types": "^3.4.8",
+    "@dcloudio/vite-plugin-uni": "3.0.0-5030920261208003",
+    "@vue/compiler-sfc": "3.4.21",
+    "sass": "1.83.4",
+    "typescript": "5.6.3",
+    "vite": "5.2.8"
+  }
+}

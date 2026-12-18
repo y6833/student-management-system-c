@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f7fe">
+  <link rel="icon" href="<%= BASE_URL %>static/flight.svg">
+  <title>闲学 · 学生端</title>
+  <link rel="stylesheet" href="<%= BASE_URL %>static/index.css">
+  <style>
+    /* uni-app 默认预加载远程导航阴影。这里直接使用本地渐变。 */
+    body::after { animation: none; }
+    uni-page-head .uni-page-head-shadow.uni-page-head-shadow-grey:after {
+      background-image: linear-gradient(#14254c0c, transparent);
+    }
+  </style>
+</head>
+<body><div id="app"></div></body>
+</html>

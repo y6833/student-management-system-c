@@ -1,381 +1,197 @@
 <template>
-  <view>
-    <view class="basicInfo">
-      <h2>考试名称：{{ examValue }}</h2>
-      <view class="basicInfoRight">
-        <view
-          class="grade_bar"
-          v-for="(item, index) in subRankList"
-          :key="index"
-          @tap="goToExamDetails(item)"
-          :class="{ 'clickable': item.course !== '总分' }"
+  <view class="study">
+    <view v-if="loading" class="state" role="status">正在读取成绩…</view>
+    <view v-else-if="error" class="state" role="alert"
+      >{{ error }}<button @click="load">重试</button></view
+    >
+    <view v-else>
+      <view class="hero flight-sky score-card">
+        <view class="row meta"
+          ><text>{{ report.examDate }}</text
+          ><text class="badge">成绩单</text></view
         >
-          <view>
-            <span class="gradeBar_Name">{{ item.course }}</span>
-            <span class="gradeBar_score">{{ item.subject }}</span>
-          </view>
-          <view>
-            <span class="gradeBar_Name">班级排名</span>
-            <span class="gradeBar_ClassRanking">{{ item.classRangk }}</span>
-          </view>
-          <view>
-            <span class="gradeBar_Name">年级排名</span>
-            <span class="gradeBar_GradeRanking">{{ item.gradeRangk }}</span>
-          </view>
+        <view class="name">{{ report.examName }}</view>
+        <view v-if="total" class="row summary">
+          <view
+            ><view class="muted">总分</view
+            ><view class="number">{{ show(total.subject) }}</view></view
+          >
+          <view
+            ><view class="muted">班级排名</view
+            ><view class="rank">{{ show(total.classRangk) }}</view></view
+          >
+          <view
+            ><view class="muted">年级排名</view
+            ><view class="rank">{{ show(total.gradeRangk) }}</view></view
+          >
         </view>
       </view>
-      <view class="Chartbar">
-        <StudentRadarChart
-          class="chart"
-          :subRankList="subRankList"
-          :examValue="examValue"
-        />
-      </view>
-      <div class="proposal-section">
-        <div class="proposal-title">
-          <i class="proposal-icon"></i>
-          教师评语
-        </div>
-        <div class="proposal-content">
-          {{ proposal }}
-        </div>
-      </div>
+      <view v-if="!report.scores.length" class="state">暂无可查看的成绩</view>
+      <template v-else>
+        <view class="row subjects">
+          <view class="heading">各科成绩</view>
+          <text class="muted">点击科目查看详情</text>
+        </view>
+        <navigator
+          v-for="item in subjects"
+          :key="item.courseId"
+          class="sheet"
+          :url="detailUrl(item)"
+        >
+          <view class="row">
+            <text class="course">{{ item.course }}</text><text v-if="item.status==='absent'||item.subject==null" class="study-tag warm">{{ item.status==='absent'?'缺考':'待录' }}</text><text v-else-if="item.average!=null" class="study-tag" :class="{warm:item.subject<item.average}">{{ item.subject>=item.average?'达到年级均分':'低于年级均分' }}</text>
+            <view class="value"
+              ><text class="points">{{ show(item.subject) }}</text
+              ><text v-if="item.max" class="muted"> / {{ item.max }}</text
+              ><text class="arrow">›</text></view
+            >
+          </view>
+          <view v-if="item.max" class="track">
+            <view class="fill" :style="{ width: rate(item.subject, item.max) + '%' }" />
+            <view
+              v-if="item.average != null"
+              class="marker"
+              :style="{ left: rate(item.average, item.max) + '%' }"
+            />
+          </view>
+          <view class="row muted">
+            <text>班排 {{ show(item.classRangk) }}</text>
+            <text>年排 {{ show(item.gradeRangk) }}</text>
+            <text :class="{ average: item.average != null && item.max > 0 }"
+              >年级均分 {{ show(item.average) }}</text
+            >
+          </view>
+        </navigator>
+        <view class="heading comment">教师评语</view>
+        <view class="sheet notes">{{ report.proposal || '老师暂未填写评语' }}</view>
+      </template>
     </view>
   </view>
 </template>
-
 <script>
-import { getSubRank, getProposal } from "@/api/scores";
-import StudentRadarChart from "@/components/fig/StudentRadarChart.vue";
+import { getReport, showValue, scoreRate } from '@/api/scores'
 export default {
-  components: {
-    StudentRadarChart,
-  },
-  data() {
-    return {
-      subRankList: [],
-      examValue: "", //考试名称
-      studentValue: "", //学生id
-      proposal: "",
-    };
-  },
-  mounted() {
-    this.getSubRank();
-    this.getProposal();
+  data: () => ({ examId: '', loading: true, error: '', report: { scores: [] } }),
+  computed: {
+    total() {
+      return this.report.scores.find(s => s.courseId === 'sum')
+    },
+    subjects() {
+      return this.report.scores.filter(s => s.courseId !== 'sum')
+    },
   },
   onLoad(options) {
-    this.examValue = options.exam;
-    this.examId = options.examId;
-    this.studentValue = options.studentId;
+    this.examId = options.examId
+    this.load()
   },
   methods: {
-    async getProposal() {
-      const params = {
-        examValue: this.examValue,
-        studentValue: this.studentValue,
-      };
-      const res = await getProposal(params);
-      if (res.code == 200) {
-        this.proposal = res.data;
+    show: showValue,
+    rate: scoreRate,
+    detailUrl(item) {
+      return (
+        '/pages/exam_details/exam_details?examId=' +
+        encodeURIComponent(this.examId) +
+        '&subjectId=' +
+        encodeURIComponent(item.courseId)
+      )
+    },
+    async load() {
+      this.error = ''
+      this.loading = true
+      try {
+        this.report = await getReport(this.examId)
+      } catch (e) {
+        this.error = e.message
+      } finally {
+        this.loading = false
       }
     },
-    async getSubRank() {
-      const params = {
-        examValue: this.examValue,
-        studentValue: this.studentValue,
-      };
-      const res = await getSubRank(params);
-      if (res.code == 200) {
-        this.subRankList = res.data;
-      }
-    },
-    goToExamDetails(item) {
-      if (item.course === '总分') return;
-      console.log(item);
-      
-      uni.navigateTo({
-        url: `/pages/exam_details/exam_details?examId=${encodeURIComponent(this.examId)}&subject=${encodeURIComponent(item.course)}&className=${encodeURIComponent(item.className)}&studentId=${encodeURIComponent(this.studentValue)}`
-      });
-    }
   },
-};
+}
 </script>
 
-<style>
-.basicInfo {
-  padding: 25px;
-  background: linear-gradient(135deg, #ffffff 0%, #f8f9fb 100%);
-  border-radius: 16px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
-  margin: 20px;
-  position: relative;
-  overflow: hidden;
+<style scoped>
+.meta {
+  color: white;
+  font-size: 13px;
 }
-
-.basicInfo::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 4px;
-  background: linear-gradient(90deg, #409EFF, #667eea);
+.badge {
+  color: white;
+  border-radius: 9px;
+  padding: 4px 10px;
+  background: #ffffff28;
 }
-
-.basicInfo h2 {
-  color: #303133;
-  font-size: 24px;
-  font-weight: 600;
-  margin-bottom: 25px;
-  padding-bottom: 15px;
-  border-bottom: 1px solid #ebeef5;
-  position: relative;
+.hero .name {
+  margin-top: 10px;
+  font-size: 21px;
 }
-
-.basicInfoRight {
-  margin-bottom: 30px;
-  display: grid;
-  gap: 15px;
+.summary {
+  margin-top: 19px;
+  padding-top: 17px;
+  border-top: 1px solid #ffffff40;
 }
-
-.grade_bar {
-  padding: 20px;
-  background: #ffffff;
-  border-radius: 12px;
-  width: 100%;
+.summary > view {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.summary > view:first-child {
+  flex: 1.25;
+}
+.summary .number {
+  font-size: clamp(30px, 10vw, 42px);
+}
+.rank {
+  font: 700 27px/1.3 Arial;
+}
+.rank,
+.summary .number {
+  min-height: 48px;
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  transition: all 0.3s ease;
-  border: 1px solid #ebeef5;
-  position: relative;
-  overflow: hidden;
 }
-
-.grade_bar::before {
-  content: '';
+.subjects .muted {
+  margin-top: 9px;
+}
+.course {
+  font-weight: 600;
+  font-size: 17px;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.value {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+}
+.points {
+  font: 700 24px/1.2 Arial;
+  color: var(--blue);
+}
+.marker {
   position: absolute;
-  top: 0;
-  left: 0;
+  top: -4px;
   width: 4px;
-  height: 100%;
-  background: linear-gradient(135deg, #409EFF, #667eea);
-  border-radius: 2px;
+  height: 17px;
+  transform: translateX(-50%);
+  background: var(--orange);
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px #fff;
 }
-
-.grade_bar.clickable {
-  cursor: pointer;
-}
-
-.grade_bar.clickable:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-  background: linear-gradient(to right, #ffffff, #f8f9fb);
-}
-
-.grade_bar.clickable:active {
-  transform: translateY(0);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
-}
-
-.grade_bar view {
+.average {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 6px;
 }
-
-.gradeBar_Name {
-  color: #909399;
-  font-size: 14px;
-  font-weight: 500;
-}
-
-.gradeBar_score {
-  color: #409EFF;
-  font-size: 20px;
-  font-weight: 600;
-  min-width: 50px;
-  text-align: center;
-}
-
-.gradeBar_ClassRanking,
-.gradeBar_GradeRanking {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  font-size: 18px;
-  font-weight: 600;
-  min-width: 40px;
-  text-align: center;
-}
-
-.Chartbar {
-  margin: 30px 0;
-  padding: 25px;
-  background: #ffffff;
-  border-radius: 16px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
-  position: relative;
-}
-
-.Chartbar::before {
-  content: '成绩分析';
-  position: absolute;
-  top: -12px;
-  left: 20px;
-  background: #409EFF;
-  color: #fff;
-  padding: 4px 15px;
-  border-radius: 20px;
-  font-size: 14px;
-  font-weight: 500;
-}
-
-.chart {
-  width: 100%;
-  height: 400px;
-  margin-top: 20px;
-}
-
-.proposal-section {
-  margin-top: 30px;
-  background: #ffffff;
-  border-radius: 16px;
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.03);
-  overflow: hidden;
-  transition: all 0.3s ease;
-}
-
-.proposal-title {
-  padding: 16px 25px;
-  background: linear-gradient(135deg, #409EFF 0%, #667eea 100%);
-  color: #ffffff;
-  font-size: 16px;
-  font-weight: 500;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  position: relative;
-}
-
-.proposal-icon {
-  display: inline-block;
-  width: 20px;
-  height: 20px;
-  background: rgba(255, 255, 255, 0.2);
-  border-radius: 50%;
-  position: relative;
-}
-
-.proposal-icon::before,
-.proposal-icon::after {
+.average::before {
   content: '';
-  position: absolute;
-  background: #ffffff;
+  width: 3px;
+  height: 11px;
+  border-radius: 2px;
+  background: var(--orange);
 }
-
-.proposal-icon::before {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  top: 4px;
-  left: 4px;
-}
-
-.proposal-icon::after {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  bottom: 4px;
-  right: 4px;
-}
-
-.proposal-content {
-  padding: 25px;
-  color: #606266;
-  line-height: 1.8;
-  font-size: 15px;
-  position: relative;
-  background: linear-gradient(135deg, #ffffff 0%, #f8f9fb 100%);
-}
-
-.proposal-content::before {
-  content: '"';
-  position: absolute;
-  top: 20px;
-  left: 20px;
-  font-size: 60px;
-  color: rgba(64, 158, 255, 0.08);
-  font-family: Georgia, serif;
-  line-height: 1;
-}
-
-.proposal-content::after {
-  content: '"';
-  position: absolute;
-  bottom: 0;
-  right: 20px;
-  font-size: 60px;
-  color: rgba(64, 158, 255, 0.08);
-  font-family: Georgia, serif;
-  line-height: 1;
-}
-
-@media (max-width: 768px) {
-  .basicInfo {
-    margin: 15px;
-    padding: 20px;
-  }
-
-  .basicInfo h2 {
-    font-size: 20px;
-    margin-bottom: 20px;
-  }
-
-  .grade_bar {
-    padding: 15px;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 12px;
-  }
-
-  .grade_bar view {
-    width: 100%;
-    justify-content: space-between;
-  }
-
-  .gradeBar_score,
-  .gradeBar_ClassRanking,
-  .gradeBar_GradeRanking {
-    font-size: 16px;
-  }
-
-  .Chartbar {
-    padding: 20px;
-    margin: 25px 0;
-  }
-
-  .chart {
-    height: 300px;
-  }
-
-  .proposal-section {
-    margin-top: 25px;
-  }
-
-  .proposal-title {
-    padding: 14px 20px;
-    font-size: 15px;
-  }
-
-  .proposal-content {
-    padding: 20px;
-    font-size: 14px;
-  }
-
-  .proposal-content::before,
-  .proposal-content::after {
-    font-size: 48px;
-  }
+.study .comment::before {
+  background: var(--orange);
 }
 </style>

@@ -1,0 +1,10 @@
+<resources>
+    <style name="Campus" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">#3058F7</item>
+        <item name="android:windowBackground">#F5F7FE</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:navigationBarColor">#FFFFFF</item>
+        <item name="android:statusBarColor">#F5F7FE</item>
+    </style>
+</resources>

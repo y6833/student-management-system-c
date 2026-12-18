@@ -1,57 +1,53 @@
-import axios from 'axios';
-import ElementUI from 'element-ui';
+import axios from 'axios'
 
-// 创建axios实例
-const request = axios.create({
-  baseURL: 'http://localhost:9001/sms', // 设置请求的baseURL
-  timeout: 5000, // 请求超时时间
-});
+import { activeBase } from './endpoint'
+export const apiBase = activeBase()
+const request = axios.create({ baseURL: apiBase, timeout: 10000 })
+let redirecting = false
 
-// 请求拦截器
-request.interceptors.request.use(
-  config => {
-    // 在发送请求前做一些处理，例如添加token等
-    config.headers['Content-Type'] = 'application/json;charset=UTF-8';
-    let user = localStorage.getItem('user') ? JSON.parse(localStorage.getItem('user')) : {};
-    if (user) {
-      config.headers['token'] = user.token; //设置请求头
-    }
-    return config;
-  },
-  error => {
-    // 处理请求错误
-    return Promise.reject(error);
+export function currentUser() {
+  try {
+    return JSON.parse(localStorage.getItem('user')) || {}
+  } catch {
+    return {}
   }
-);
+}
 
-// 响应拦截器
+request.interceptors.request.use(config => {
+  const user = currentUser()
+  if (user.token && config.url !== '/user/user/login') config.headers.token = user.token
+  return config
+})
+
+function expired(config) {
+  if (!config?.headers?.token || config.headers.token !== currentUser().token) {
+    return Promise.reject(new Error('登录状态已变更'))
+  }
+  localStorage.removeItem('user')
+  if (!redirecting) {
+    redirecting = true
+    uni.reLaunch({
+      url: '/pages/login/login',
+      complete: () => {
+        redirecting = false
+      },
+    })
+  }
+  return Promise.reject(new Error('登录已过期，请重新登录'))
+}
+
 request.interceptors.response.use(
   response => {
-    // 对响应数据做一些处理
-    let res = response.data
-    //返回文件
-    if (response.config.responseType === 'blob') {
-      res = res
-    }
-    if (typeof res === 'string') {
-      res = res ? JSON.parse(res) : res
-    }
-    //当权限验证不通过的时候给出提示
-    if (res.code === '401') {
-      ElementUI.Message({
-        message: res.msg,
-        type: 'error'
-      });
-      setTimeout(() => {
-      window.location.href = '/login';
-      }, 1000);
-    }
-    return res;
+    if (response.config.url === '/user/user/login') return response.data
+    return Number(response.data.code) === 401 ? expired(response.config) : response.data
   },
   error => {
-    // 处理响应错误
-    return Promise.reject(error);
+    if (error.response?.status === 401) {
+      if (error.config?.url === '/user/user/login') return { code: 401, msg: '账号或密码错误' }
+      return expired(error.config)
+    }
+    return Promise.reject(new Error('连接失败，请检查网络后重试'))
   }
-);
+)
 
-export default request;
+export default request

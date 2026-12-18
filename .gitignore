@@ -1,0 +1,13 @@
+node_modules/
+unpackage/
+dist/
+.env*
+*.log
+*.apk
+*.aab
+*.keystore
+*.jks
+*.p12
+*.pem
+local.properties
+*.key
