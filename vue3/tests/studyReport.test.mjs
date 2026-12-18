@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 const source=await readFile(new URL('../../uniapp/utils/studyReport.js',import.meta.url),'utf8')
-const {makeReport,studyWeek,daysEnding,studyCalendar}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'))
+const {makeReport,studyWeek,daysEnding,studyCalendar,goalKey,goalProgress}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'))
 const exam=(examId,a,b)=>({examId,scores:[
   {courseId:'sum',subject:a+b,status:'normal'},
   {courseId:'a',course:'数学',subject:a,max:150,status:'normal'},
@@ -40,4 +40,12 @@ test('学习日历跨年且同日合并，连续打卡遇空白中断，周时�
   const c=studyCalendar(now,logs)
   assert.deepEqual([c.cells.length,c.active,c.streak,c.best,c.week,c.cells.at(-1).level],[28,3,1,2,60,3])
   assert.equal(studyCalendar(now,null),null)
+})
+test('目标区分学校、账号、类型与学科，缺考不计进度，达标后封顶',()=>{
+  const key=goalKey('a','01',0,'sum')
+  for(const other of [['b','01',0,'sum'],['a','02',0,'sum'],['a','01',1,'sum'],['a','01',0,'math']])assert.notEqual(key,goalKey(...other))
+  assert.equal(goalProgress(null,90),null)
+  assert.equal(goalProgress(90,0),null)
+  assert.deepEqual(goalProgress(89.5,90),{gap:.5,progress:99.4})
+  assert.deepEqual(goalProgress(95,90),{gap:0,progress:100})
 })

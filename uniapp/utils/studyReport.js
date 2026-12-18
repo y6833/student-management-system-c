@@ -67,3 +67,13 @@ export function studyCalendar(now,logs){
   })
   return {cells,streak,best,active:period.days,week:period.minutes.slice(-7).reduce((a,b)=>a+b,0)}
 }
+
+export function goalKey(base,student,kind,course){
+  if(!student||!base||!course)return null
+  return 'xianxue.goal.v1.'+JSON.stringify([base,student,kind,course])
+}
+
+export function goalProgress(rate,goal){
+  if(!Number.isInteger(goal)||goal<1||goal>100||!Number.isFinite(rate))return null
+  return {progress:Math.min(100,round(rate*100/goal)),gap:Math.max(0,round(goal-rate))}
+}

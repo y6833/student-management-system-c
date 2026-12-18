@@ -39,6 +39,19 @@
           {{ current.score.gradeRangk || '—' }}</view
         >
       </view>
+      <view class="goal">
+        <view class="row">
+          <view><image class="study-icon" src="/static/study-flag.svg"/> {{choices[choice].name}}目标</view>
+          <button @click="editGoal">{{goal?'调整目标':'设置目标'}}</button>
+        </view>
+        <view v-if="editing" class="editor">
+          <input type="number" maxlength="3" placeholder="目标得分率 1–100" v-model="draftGoal"/>
+          <text>%</text><button @click="saveGoal">保存</button><button @click="editing=false">取消</button>
+        </view>
+        <view v-if="goal" class="muted">目标得分率 {{goal}}% · {{!progress?'本场暂无有效成绩':progress.gap?'距目标还差 '+progress.gap+' 个百分点':'本场已达标'}}</view>
+        <view v-if="progress" class="meter"><view :style="{width:progress.progress+'%'}"/></view>
+        <view v-if="editing" class="muted">按考试类型与学科保存在本机。留空保存可清除。</view>
+      </view>
       <navigator class="report-link" :url="'/pages/study_report/index?examId='+encodeURIComponent(current.examId)+'&quiz='+type">
         <image class="study-icon" src="/static/study-graph.svg" mode="aspectFit"/> 个人学情报告
         <text>查看与导出 PDF　›</text>
@@ -98,7 +111,8 @@
   </view>
 </template>
 <script>
-import request from '@/utils/request'
+import request,{apiBase,currentUser} from '@/utils/request'
+import {goalKey,goalProgress} from '@/utils/studyReport'
 import { scoreRate } from '@/api/scores'
 export default {
   data: () => ({
@@ -111,8 +125,10 @@ export default {
     loading: true,
     error: '',
     version: 0,
+    goal:null,draftGoal:'',editing:false,
   }),
   computed: {
+    progress(){return goalProgress(this.current?.rate,this.goal)},
     choices() {
       const choices = new Map([['sum', '总分']])
       this.history.forEach(e => e.scores.forEach(s => choices.set(s.courseId, s.course)))
@@ -177,7 +193,28 @@ export default {
         this.load()
       }
     },
+    keyForGoal(){return goalKey(apiBase,currentUser().roleId,this.type,this.choices[this.choice]?.id)},
+    editGoal(){this.draftGoal=this.goal?String(this.goal):'';this.editing=true},
+    saveGoal(){
+      const key=this.keyForGoal()
+      if(!key)return
+      const value=String(this.draftGoal).trim()
+      if(value&&!/^(100|[1-9][0-9]?)$/.test(value))return uni.showToast({title:'请输入 1 至 100 的整数',icon:'none'})
+      try{
+        if(value)localStorage.setItem(key,value)
+        else localStorage.removeItem(key)
+        this.goal=Number(value)||null
+        this.editing=false
+      }catch{uni.showToast({title:'本机存储不可用',icon:'none'})}
+    },
     selectLast() {
+      this.editing=false
+      this.goal=null
+      try{
+        const key=this.keyForGoal()
+        const value=key&&Number(localStorage.getItem(key))
+        if(goalProgress(0,value))this.goal=value
+      }catch{ /* Reading goals must not block the score view. */ }
       this.index = Math.max(0, this.points.length - 1)
       this.scroll = 0
       this.$nextTick(() => {
@@ -207,6 +244,13 @@ export default {
 }
 </script>
 <style scoped>
+.goal{padding:13px 16px;border-radius:16px;margin-top:12px;background:white;font-size:14px;font-weight:bold}
+.goal button{margin:0;padding:0 10px;background:#eaf0ff;color:#284de0;font-size:12px;line-height:30px;border-radius:12px}
+.goal .muted{font-size:12px;margin-top:8px;font-weight:400}
+.editor{display:flex;align-items:center;gap:6px;margin-top:10px}
+.editor input{min-width:0;flex:1;border-bottom:1px solid #dce5fa}
+.meter{margin-top:10px;background:#edf2ff;height:6px;border-radius:8px;overflow:hidden}
+.meter view{background:linear-gradient(90deg,#ff8c33,#ffb362);height:100%}
 .study .heading::before{display:none}
 .study .heading .study-icon{width:21px;height:21px}
 .toolbar {

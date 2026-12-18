@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="cn.xianxue.student.test" android:versionCode="110" android:versionName="1.0.10">
+    package="cn.xianxue.student.test" android:versionCode="111" android:versionName="1.0.11">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
