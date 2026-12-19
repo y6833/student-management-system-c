@@ -30,6 +30,9 @@ Invoke-BuildStep jar uf "$out/base.apk" -C $out classes.dex -C $out assets
 $entries = & jar tf "$out/base.apk"
 if ($entries -match '\\' -or $entries -notcontains 'assets/index.html' -or !($entries -match '^assets/assets/index-.*js$')) { throw 'Invalid asset paths' }
 Invoke-BuildStep "$tools/zipalign.exe" -p 4 "$out/base.apk" "$out/aligned.apk"
+foreach ($icon in 'study-target','study-search','study-cloud') {
+    if ($entries -notcontains "assets/static/$icon.svg") { throw "Missing study icon: $icon" }
+}
 $version=([xml](Get-Content AndroidManifest.xml -Raw)).manifest.versionName
 $apk="$out/Xianxue-Student-$version-test.apk"
 Invoke-BuildStep "$tools/apksigner.bat" sign --ks $key --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out $apk "$out/aligned.apk"
