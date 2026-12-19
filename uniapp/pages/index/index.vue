@@ -22,6 +22,10 @@
     <!-- #ifdef VUE3 -->
     <StudyBrief :revision="revision" />
     <!-- #endif -->
+    <navigator class="row review-link" url="/pages/sprint/index">
+      <view><image src="/static/study-flag.svg" class="study-icon"/> 考前冲刺</view>
+      <text>{{ sprintLabel }}　›</text>
+    </navigator>
     <navigator class="row review-link" url="/pages/mistakes/index">
       <view><image src="/static/study-graph.svg" class="study-icon"/> 智能错题本</view>
       <text>{{reviewDue ? reviewDue+' 道待复习' : '整理与重练'}}　›</text>
@@ -139,7 +143,8 @@ import { getStuByRoleId } from '@/api/student'
 import { inbox } from '@/api/inbox'
 import { defaultBase } from '@/utils/endpoint'
 import {cloudBook} from '@/api/mistakes'
-import {bookKey,readBook,dueCount} from '@/utils/mistakes'
+import {daysUntil} from '@/utils/sprint'
+import {bookKey,readBook,dueCount,day} from '@/utils/mistakes'
 import request,{ apiBase, currentUser } from '@/utils/request'
 
 // #ifdef VUE3
@@ -150,7 +155,7 @@ export default {
   components:{StudyBrief},
   // #endif
   data: () => ({
-    practiceCount:0, reviewDue:0, revision:0, unread:0, inboxVersion:0, noticeTimer:null,
+    sprintLabel:"今日复习安排", practiceCount:0, reviewDue:0, revision:0, unread:0, inboxVersion:0, noticeTimer:null,
     user: {},
     student: {},
     tab: 0,
@@ -218,7 +223,10 @@ export default {
     }).catch(()=>{})
     this.reviewDue=0
     try {
+      this.sprintLabel='今日复习安排'
       const key=bookKey(apiBase,this.user)
+      const days=daysUntil(day(),uni.getStorageSync(key+'.sprint')?.target)
+      if(days!=null&&days>=0)this.sprintLabel=days?'距目标考试 '+days+' 天':'今天考试'
       if(localStorage.getItem(key+'.cloud')==='1'){
         cloudBook().then(rows=>{
           if(key===bookKey(apiBase,currentUser()) && localStorage.getItem(key+'.cloud')==='1')this.reviewDue=dueCount(rows)

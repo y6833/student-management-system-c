@@ -43,6 +43,10 @@
       }
     },
     {
+      "path": "pages/sprint/index",
+      "style": { "navigationBarTitleText": "考前冲刺" }
+    },
+    {
       "path": "pages/practice/index",
       "style": { "navigationBarTitleText": "随堂练习", "enablePullDownRefresh": true }
     },

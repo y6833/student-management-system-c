@@ -99,7 +99,11 @@ export default {
       (!this.filter || (this.filter===1 ? c.due && c.due<=this.today : !c.due)))
       .sort((a,b)=>(a.due||'z').localeCompare(b.due||'z'))}
   },
-  async onLoad(query){await this.load();if(this.error)return; if(query.practice)this.fromPractice(query.practice);else if(query.examId)this.fromReport(query)},
+  async onLoad(query){await this.load();if(this.error)return; if(query.review){
+      this.filter=1
+      const subject=this.courses.find(c=>encodeURIComponent(c)===query.review || c===query.review)
+      if(subject)this.course=subject
+    }else if(query.practice)this.fromPractice(query.practice);else if(query.examId)this.fromReport(query)},
   onShow(){this.today=day()},
   methods:{
     warn(e){uni.showToast({title:e.message || '操作失败，请重试',icon:'none'})},
