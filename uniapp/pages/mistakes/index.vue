@@ -13,12 +13,32 @@
       <view v-if="!draft" class="chips">
         <button :class="{chosen:!cloud}" @click="load(false)">本机</button>
         <button :class="{chosen:cloud}" @click="load(true)">云端</button>
-        <button v-if="cloud" @click="load(true)">刷新</button>
-        <button v-if="cloud && remaining" @click="askImport">导入本机 {{remaining}} 题</button>
+        <button v-if="cloud && !offline" @click="load(true)">刷新</button>
+        <button v-if="cloud && remaining && !jobs.length" @click="askImport">导入本机 {{remaining}} 题</button>
+      </view>
+      <view v-if="cloud && !draft" class="sync-panel">
+        <view class="row">
+          <strong><image class="study-icon" src="/static/study-cloud.svg"/> {{offline?'离线同步':'离线复习'}}</strong>
+          <button :disabled="busy" @click="toggleOffline">{{offline?'关闭并清除缓存':'开启离线保存'}}</button>
+        </view>
+        <view v-if="offline" class="row sync-info">
+          <view><text class="tag">{{busy?'同步中':jobs.length?jobs.length+' 条待同步':syncError?'本机缓存':'已同步'}}</text>
+            <view class="note">{{syncError || ('上次读取 '+syncTime)}}</view>
+          </view>
+          <button :disabled="busy" @click="refreshOffline">立即同步</button>
+        </view>
+        <view v-for="j in issues" :key="j.card.id" class="conflict">
+          <strong>{{j.issue}} · {{j.remove?'删除':'修改'}}未同步</strong>
+          <view>{{j.card.course}} · {{j.card.question}}</view>
+          <view class="chips">
+            <button @click="resolve(j,false)">以云端为准</button>
+            <button v-if="!j.remove" @click="resolve(j,true)">另存为新题</button>
+          </view>
+        </view>
       </view>
       <view class="note">{{cloud?'云端 · 题目与照片仅本人可见。同班多人标记的知识点用于教师统计。':'本机 · 清除数据会丢失记录。切到云端后可手动导入。'}}</view>
       <view v-if="draft" class="sheet form">
-        <view class="row"><strong>{{draft.id?'编辑错题':'记录错题'}}</strong><button @click="draft=null">取消</button></view>
+        <view class="row"><strong>{{draft.id?'编辑错题':'记录错题'}}</strong><button @click="draft=null;reconnect()">取消</button></view>
         <view v-if="draft.exam" class="note">{{draft.exam}}</view>
         <picker v-if="options.length" :range="options" range-key="course" :value="selected" @change="selected=Number($event.detail.value)">
           <view class="field">{{options[selected].course}}　本科共失 {{loss}} 分　▾</view>
@@ -70,6 +90,7 @@
   </view>
 </template>
 <script>
+import {cached,display,enable,disable,queue,syncBook,resolveJob} from '@/utils/offlineBook'
 import {cloudBook,cloudPhoto,putCard,deleteCard,pickPhoto} from '@/api/mistakes'
 import request,{apiBase,currentUser} from '@/utils/request'
 import {day,review,readBook,bookKey,lostSubjects,dueCount,practiceCard} from '@/utils/mistakes'
@@ -79,9 +100,10 @@ import StudySearch from '@/components/StudySearch.vue'
 import {matches} from '@/utils/studyFilter'
 export default {
   components:{MistakeCoach,StudySearch},
-  data:()=>({query:'',cloud:false,busy:false,photos:{},remaining:0,keyName:'',error:'',today:day(),cards:[],draft:null,options:[],selected:0,open:'',
+  data:()=>({offline:false,jobs:[],syncTime:'',syncError:'',query:'',cloud:false,busy:false,photos:{},remaining:0,keyName:'',error:'',today:day(),cards:[],draft:null,options:[],selected:0,open:'',
     reasons:['概念不清','审题遗漏','计算失误','思路受阻','其他'],tabs:['全部','待复习','已掌握'],filter:0,course:'全部科目'}),
   computed:{
+    issues(){return this.jobs.filter(j=>j.issue)},
     weak(){
       const topics=new Map()
       for(const card of this.cards){
@@ -107,8 +129,70 @@ export default {
       const subject=this.courses.find(c=>encodeURIComponent(c)===query.review || c===query.review)
       if(subject)this.course=subject
     }else if(query.practice)this.fromPractice(query.practice);else if(query.examId)this.fromReport(query)},
-  onShow(){this.today=day()},
+  onShow(){
+    this.today=day()
+    if(typeof window!=='undefined')window.addEventListener('online',this.reconnect)
+    if(this.keyName)this.reconnect()
+  },
+  onHide(){if(typeof window!=='undefined')window.removeEventListener('online',this.reconnect)},
+  onUnload(){if(typeof window!=='undefined')window.removeEventListener('online',this.reconnect)},
   methods:{
+    reconnect(){
+      if(this.cloud && this.offline && !this.busy && !this.draft)this.refreshOffline()
+    },
+    showCache(state){
+      this.cards=display(state)
+      this.jobs=state.jobs
+      this.syncTime=new Date(state.stamp).toLocaleString()
+    },
+    async sync(){
+      this.syncError=''
+      try{
+        if(typeof navigator!=='undefined' && navigator.onLine===false)throw Object.assign(Error(),{offline:true})
+        const state=await syncBook(this.keyName,{list:cloudBook,save:putCard,delete:deleteCard},()=>this.checkAccount())
+        this.showCache(state)
+        this.photos={}
+      }catch(e){
+        this.checkAccount()
+        const state=cached(this.keyName)
+        if(!state)throw e
+        this.showCache(state)
+        this.syncError=e.offline?'网络不可用，恢复后自动重试':e.message
+      }
+    },
+    async refreshOffline(){
+      if(this.busy)return
+      this.busy=true
+      try{
+        this.checkAccount()
+        await this.sync()
+        this.remaining=this.missing().length
+        if(!this.courses.includes(this.course))this.course='全部科目'
+      }catch(e){this.error=e.message}
+      finally{this.busy=false}
+    },
+    toggleOffline(){
+      if(this.jobs.length)return this.warn(Error('请先处理待同步记录'))
+      const off=this.offline
+      uni.showModal({title:off?'清除本机离线缓存？':'开启离线保存？',content:off?'仅清除当前账号的云端缓存，保留本机错题本和云端原件。':'此设备将保留题目、解析、进度及待上传照片，退出登录后仍会保留。仅在私人设备开启。已有云端照片需联网查看。',success:r=>{
+        if(!r.confirm||this.busy)return
+        try{
+          this.checkAccount()
+          if(off){disable(this.keyName);this.offline=false;this.load(true)}
+          else{this.showCache(enable(this.keyName,this.cards));this.offline=true;this.refreshOffline()}
+        }catch(e){this.warn(e)}
+      }})
+    },
+    resolve(job,copy){
+      uni.showModal({title:copy?'另存为新题？':'放弃本机待同步操作？',content:copy?'保留云端原件，使用本机内容新建一题。未缓存的云端图片不会复制。':'放弃这条本机修改或删除操作，保留云端当前状态。',success:r=>{
+        if(!r.confirm||this.busy)return
+        try{
+          this.checkAccount()
+          this.showCache(resolveJob(this.keyName,job,copy?String(Date.now())+Math.random().toString(36).slice(2):null))
+          this.refreshOffline()
+        }catch(e){this.warn(e)}
+      }})
+    },
     search(value){this.query=value;this.open=''},
     focusTopic(item){this.filter=0;this.course=item.course;this.search(item.topic)},
     warn(e){uni.showToast({title:e.message || '操作失败，请重试',icon:'none'})},
@@ -132,7 +216,10 @@ export default {
       try{
         this.keyName=bookKey(apiBase,currentUser())
         this.cloud=mode ?? (localStorage.getItem(this.keyName+'.cloud')==='1')
-        this.cards=this.cloud ? await cloudBook() : readBook(this.keyName)
+        this.offline=this.cloud && !!cached(this.keyName)
+        this.jobs=[]
+        if(this.offline)await this.sync()
+        else this.cards=this.cloud ? await cloudBook() : readBook(this.keyName)
         this.checkAccount()
         this.remaining=this.cloud ? this.missing().length : 0
         localStorage.setItem(this.keyName+'.cloud',this.cloud?'1':'0')
@@ -169,6 +256,7 @@ export default {
       try{
         this.checkAccount()
         const image=await cloudPhoto(c.id)
+        this.checkAccount()
         if(this.cloud && this.cards.includes(c))this.photos={...this.photos,[c.id]:image}
       }catch(e){this.warn(e)}
     },
@@ -200,7 +288,8 @@ export default {
     },
     start(){this.edit({topic:'',photo:'',course:'',question:'',answer:'',reason:'其他'})},
     async edit(c){
-      if(c.hasPhoto && !this.photos[c.id]){
+      if(this.busy)return
+      if(c.hasPhoto && !c.photo && !this.photos[c.id]){
         await this.showPhoto(c)
         if(!this.photos[c.id])return
       }
@@ -211,6 +300,15 @@ export default {
     },
     async commit(change,card,remove=false){
       if(this.busy)return false
+      if(this.cloud && this.offline){
+        try{
+          this.checkAccount()
+          this.showCache(queue(this.keyName,card,remove))
+          this.open=''
+        }catch(e){this.warn(e);return false}
+        await this.refreshOffline()
+        return true
+      }
       if(this.cloud){
         this.busy=true
         uni.showLoading({title:'保存中',mask:true})
@@ -244,6 +342,7 @@ export default {
         if(!c[field])return uni.showToast({title:'请填写科目、题目和解析',icon:'none'})
       }
       if(!c.id)c.id=String(Date.now())+Math.random().toString(36).slice(2)
+      c.hasPhoto=!!c.photo
       if(await this.commit(rows=>[c,...rows.filter(x=>x.id!==c.id)],c)){
         this.draft=null
         this.today=day()
@@ -290,4 +389,10 @@ export default {
 .card .row{flex-wrap:wrap;gap:6px}
 .banner .row button{white-space:nowrap;flex-shrink:0}
 @media(max-width:355px){.banner .row{font-size:12px;gap:4px}.banner .row button{font-size:12px;padding:0 8px}}
+.sync-panel{padding:12px 14px;background:#fff;border-radius:16px;margin-bottom:10px}
+.sync-panel .row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.sync-info{border-top:1px solid #e0e8ff;padding-top:12px;margin-top:10px}
+.sync-info .note{margin:6px 0 0}
+.conflict{font-size:13px;line-height:1.7;background:#fff3e5;color:#8b3909;padding:10px;margin-top:12px;border-radius:10px}
+.conflict .chips{margin-bottom:0}
 </style>

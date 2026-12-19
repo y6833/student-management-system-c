@@ -46,7 +46,7 @@ request.interceptors.response.use(
       if (error.config?.url === '/user/user/login') return { code: 401, msg: '账号或密码错误' }
       return expired(error.config)
     }
-    return Promise.reject(new Error('连接失败，请检查网络后重试'))
+    return Promise.reject(Object.assign(new Error('连接失败，请检查网络后重试'),{offline:!error.response}))
   }
 )
 

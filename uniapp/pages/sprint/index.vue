@@ -49,7 +49,7 @@
 <script>
 import {day,bookKey,readBook} from '@/utils/mistakes'
 import {sprint} from '@/utils/sprint'
-import {cloudBook} from '@/api/mistakes'
+import {reviewBook} from '@/api/mistakes'
 import {getPlans} from '@/api/learning'
 import request,{apiBase,currentUser} from '@/utils/request'
 
@@ -96,7 +96,7 @@ export default {
       this.target=prefs?.target||''
       this.budget=[15,30,45].includes(prefs?.budget)?prefs.budget:30
       const results=await Promise.allSettled([
-        Promise.resolve().then(()=>localStorage.getItem(key+'.cloud')==='1'?cloudBook():readBook(key)),
+        Promise.resolve().then(()=>localStorage.getItem(key+'.cloud')==='1'?reviewBook(key):readBook(key)),
         list(getPlans()),list(request.get('/student/practice'))
       ])
       if(version!==this.version||currentUser().token!==user.token)return

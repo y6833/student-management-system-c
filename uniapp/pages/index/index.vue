@@ -142,7 +142,7 @@ import { getscheduleWorkListByStudentId } from '@/api/schedule'
 import { getStuByRoleId } from '@/api/student'
 import { inbox } from '@/api/inbox'
 import { defaultBase } from '@/utils/endpoint'
-import {cloudBook} from '@/api/mistakes'
+import {reviewBook} from '@/api/mistakes'
 import {daysUntil} from '@/utils/sprint'
 import {bookKey,readBook,dueCount,day} from '@/utils/mistakes'
 import request,{ apiBase, currentUser } from '@/utils/request'
@@ -228,7 +228,7 @@ export default {
       const days=daysUntil(day(),uni.getStorageSync(key+'.sprint')?.target)
       if(days!=null&&days>=0)this.sprintLabel=days?'距目标考试 '+days+' 天':'今天考试'
       if(localStorage.getItem(key+'.cloud')==='1'){
-        cloudBook().then(rows=>{
+        reviewBook(key).then(rows=>{
           if(key===bookKey(apiBase,currentUser()) && localStorage.getItem(key+'.cloud')==='1')this.reviewDue=dueCount(rows)
         }).catch(()=>{})
       }else this.reviewDue=dueCount(readBook(key))

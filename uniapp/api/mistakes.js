@@ -1,12 +1,26 @@
 import request from '@/utils/request'
+import {cached,display} from '@/utils/offlineBook'
 
 const path='/student/mistakes'
 async function unwrap(call){
   const result=await call
-  if(Number(result.code)!==200)throw Error(result.msg || '云端操作失败')
+  if(Number(result.code)!==200)throw Object.assign(Error(result.msg || '云端操作失败'),{code:Number(result.code)})
   return result.data
 }
 export const cloudBook=()=>unwrap(request.get(path))
+export async function reviewBook(key){
+  const state=cached(key)
+  if(!state)return cloudBook()
+  if(typeof navigator!=='undefined' && navigator.onLine===false)return display(state)
+  try{
+    const rows=await cloudBook()
+    const latest=cached(key)
+    return latest?display({...latest,rows}):rows
+  }catch(e){
+    if(e.offline)return display(cached(key)||state)
+    throw e
+  }
+}
 export const cloudPhoto=id=>unwrap(request.get(path+'/'+encodeURIComponent(id)+'/photo'))
 export const putCard=card=>unwrap(request.put(path,card))
 export const deleteCard=card=>unwrap(request.delete(path+'/'+encodeURIComponent(card.id),{params:{revision:card.revision}}))
