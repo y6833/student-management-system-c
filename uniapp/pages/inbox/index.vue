@@ -5,11 +5,12 @@
         <view class="total">{{ loading?'同步中…':error?'同步失败':unread?unread+' 条未读':'全部已读' }}</view></view>
       <button v-if="unread && !error" :disabled="busy || loading" @click="readAll">全部已读</button>
     </view>
+    <StudySearch :query="query" placeholder="搜索通知标题或内容" @change="query=$event"/>
     <view class="filters">
       <button v-for="f in filters" :key="f.id" :class="{active:filter===f.id}" @click="filter=f.id">{{ f.name }}</button>
     </view>
     <button v-if="error" class="empty" @click="load">消息加载失败，点击重试</button>
-    <view v-else-if="!loading && !visible.length" class="empty">{{ filter==='unread'?'没有未读通知':'暂无相关通知' }}</view>
+    <view v-else-if="!loading && !visible.length" class="empty">{{ query.trim()?'当前分类没有匹配的通知':filter==='unread'?'没有未读通知':'暂无相关通知' }}</view>
     <button v-for="n in visible" v-else :key="n.key" class="notice" :disabled="busy" @click="open(n)">
       <view class="top">
         <view class="symbol"><image :src="'/static/'+kinds[n.type].icon+'.svg'" mode="aspectFit"/></view>
@@ -18,15 +19,18 @@
         <text class="date">{{ n.type==='plan'?'截止 ':'' }}{{ n.date }}</text>
       </view>
       <view class="name">{{ n.title }}</view><view class="body">{{ n.body }}</view>
-      <view class="more">{{ kinds[n.type].action }} ›</view>
+      <view class="more">{{ kinds[n.type].action }} <image class="study-icon" src="/static/study-next.svg"/></view>
     </button>
   </view>
 </template>
 <script>
 import {inbox,markRead} from '@/api/inbox'
+import StudySearch from '@/components/StudySearch.vue'
+import {matches} from '@/utils/studyFilter'
 export default {
+  components:{StudySearch},
   data:()=>({
-    items:[], loading:false, busy:false, error:false, filter:'all', version:0,
+    items:[], query:'', loading:false, busy:false, error:false, filter:'all', version:0,
     filters:[{id:'all',name:'全部'},{id:'unread',name:'未读'},{id:'exam',name:'成绩评语'},{id:'plan',name:'计划'},{id:'class',name:'公告'}],
     kinds:{
       score:{title:'成绩发布',icon:'study-graph',action:'查看成绩单'},
@@ -38,8 +42,8 @@ export default {
   computed:{
     unread(){return this.items.filter(n=>!n.read).length},
     visible(){
-      return this.items.filter(n=>this.filter==='all' || (this.filter==='unread' && !n.read) ||
-        (this.filter==='exam' && ['score','comment'].includes(n.type)) || n.type===this.filter)
+      return this.items.filter(n=>matches(this.query,n.title,n.body,this.kinds[n.type].title) && (this.filter==='all' || (this.filter==='unread' && !n.read) ||
+        (this.filter==='exam' && ['score','comment'].includes(n.type)) || n.type===this.filter))
     }
   },
   onShow(){ this.load() },
@@ -106,6 +110,6 @@ export default {
 .date{margin-left:auto;font-size:11px;color:#627498}
 .name{margin:10px 0 4px;font-size:16px;font-weight:700;color:#17294e}
 .body{color:#526587;font-size:14px;white-space:pre-wrap}
-.more{margin-top:10px;font-size:12px}
+.more{display:flex;align-items:center;gap:4px;margin-top:10px;font-size:12px}
 .notices .empty,.empty{padding:50px 0;text-align:center;width:100%;color:#627498}
 </style>

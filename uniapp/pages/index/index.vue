@@ -22,18 +22,18 @@
     <!-- #ifdef VUE3 -->
     <StudyBrief :revision="revision" />
     <!-- #endif -->
-    <navigator class="row review-link" url="/pages/sprint/index">
+    <navigator class="row review-link" url="/pages/sprint/index"><view class="study-entry">
       <view><image src="/static/study-flag.svg" class="study-icon"/> 考前冲刺</view>
       <text>{{ sprintLabel }}　›</text>
-    </navigator>
-    <navigator class="row review-link" url="/pages/mistakes/index">
-      <view><image src="/static/study-graph.svg" class="study-icon"/> 智能错题本</view>
+    </view></navigator>
+    <navigator class="row review-link" url="/pages/mistakes/index"><view class="study-entry">
+      <view><image src="/static/study-review.svg" class="study-icon"/> 智能错题本</view>
       <text>{{reviewDue ? reviewDue+' 道待复习' : '整理与重练'}}　›</text>
-    </navigator>
-    <navigator class="row review-link" url="/pages/practice/index">
-      <view><image src="/static/study-pin.svg" class="study-icon"/> 随堂练习</view>
+    </view></navigator>
+    <navigator class="row review-link" url="/pages/practice/index"><view class="study-entry">
+      <view><image src="/static/study-practice.svg" class="study-icon"/> 随堂练习</view>
       <text>{{practiceCount ? practiceCount+' 道待作答' : '作答与订正'}}　›</text>
-    </navigator>
+    </view></navigator>
     <view class="row today">
       <view class="info" @click="showToday">
         <view class="today-title"
@@ -558,8 +558,19 @@ export default {
     padding: 16px;
   }
 }
+@media(max-width:365px){
+  .home .brand-row{gap:5px;white-space:nowrap}
+  .home .wordmark{font-size:18px;gap:4px}
+  .home .avatar{padding:5px 2px;gap:3px;font-size:12px}
+  .home .avatar image{width:18px;height:18px}
+}
 </style>
 <style scoped>
-.review-link{background:#fff;margin:12px 0;padding:14px;border-radius:16px;font-weight:700;color:#152e65}
-.review-link text{color:#ad430a;font-size:13px}
+.home .review-link{display:block;background:#fff;margin:12px 0;padding:14px;border-radius:16px;font-weight:700;color:#152e65}
+.review-link text{color:#3155bf;font-size:12px;background:#eef3ff;padding:5px 8px;border-radius:9px}
+.study-entry{display:flex;align-items:center;justify-content:space-between;gap:4px;width:100%}
+.study-entry>view{display:flex;align-items:center;gap:7px}
+.review-link .study-icon{padding:6px;border-radius:10px;background:#eef3ff;width:19px;height:19px}
+.review-link:first-of-type .study-icon{background:#fff1de}
+@media(max-width:355px){.home .review-link{padding:10px;font-size:14px}.review-link text{padding:4px;font-size:11px}}
 </style>

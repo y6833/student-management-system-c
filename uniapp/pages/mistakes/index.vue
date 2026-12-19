@@ -5,7 +5,7 @@
     </view>
     <template v-else>
       <view class="banner">
-        <view class="row"><view>复习计划　/　{{today}}</view><button v-if="!draft" @click="start">＋ 记错题</button></view>
+        <view class="row"><view><image class="study-icon" src="/static/study-review.svg" style="filter:brightness(0) invert(1)"/> 复习计划 · {{today.slice(5)}}</view><button v-if="!draft" @click="start">＋ 记错题</button></view>
         <view class="total">{{due}} <text>道待复习</text></view>
         <view class="track"><view :style="{width:percent+'%'}"/></view>
         <view>已掌握 {{mastered}} / {{cards.length}} 道　·　{{percent}}%</view>
@@ -37,20 +37,21 @@
         <button class="primary" @click="save">保存错题</button>
       </view>
       <template v-else>
+        <StudySearch :query="query" placeholder="搜索题干、知识点、学科或错因" @change="search"/>
         <view class="chips">
           <button v-for="(tab,i) in tabs" :key="tab" :class="{chosen:filter===i}" @click="filter=i;open=''">{{tab}}</button>
           <picker :range="courses" :value="courses.indexOf(course)" @change="course=courses[$event.detail.value];open=''"><view>{{course}} ▾</view></picker>
         </view>
-        <view v-if="weak.length" class="sheet">
-          <strong>优先复习的知识点</strong>
-          <view v-for="item in weak" :key="item.key" class="row focus">
-            <text>{{item.name}}</text><text class="status">{{item.count}} 道未掌握</text>
+        <view v-if="weak.length && !query.trim() && filter!==2" class="sheet">
+          <strong><image class="study-icon" src="/static/study-star.svg"/> 优先复习的知识点</strong>
+          <view v-for="item in weak" :key="item.key" class="row focus" role="button" tabindex="0" @keydown.enter="focusTopic(item)" @click="focusTopic(item)">
+            <text>{{item.name}}</text><text class="status">{{item.count}} 道未掌握 ›</text>
           </view>
         </view>
         <view class="note">先独立作答，再自评。连续答对 3 次即掌握，答错次日重练。</view>
-        <view v-if="!visible.length" class="sheet">{{!cards.length?'还没有错题。点击上方「记错题」，或从个人学情报告带入失分科目。':filter===1?'当前没有到期的题目。':'当前筛选下暂无记录。'}}</view>
+        <view v-if="!visible.length" class="sheet">{{!cards.length?'还没有错题。点击上方「记错题」，或从个人学情报告带入失分科目。':query.trim()?'当前筛选下没有匹配的错题。':filter===1?'当前没有到期的题目。':'当前筛选下暂无记录。'}}</view>
         <view class="sheet card" v-for="c in visible" :key="c.id">
-          <view class="row"><text class="tag">{{c.course}} · {{c.reason}} {{c.topic || ''}}</text><text class="status">{{!c.due?'已掌握':c.due<=today?'待复习':c.due+' 复习'}}</text></view>
+          <view class="row"><text class="tag">{{[c.course,c.reason,c.topic].filter(Boolean).join(' · ')}}</text><text class="status"><image class="study-icon" :src="c.due?'/static/study-time.svg':'/static/study-check.svg'"/> {{!c.due?'已掌握':c.due<=today?'待复习':c.due+' 复习'}}</text></view>
           <view class="note">{{c.exam || '自主练习'}}　·　连续答对 {{c.level}} 次</view>
           <view class="question">{{c.question}}</view>
           <image v-if="c.photo || photos[c.id]" class="snapshot" mode="widthFix" :src="c.photo || photos[c.id]" @click="preview(c)"/>
@@ -74,9 +75,11 @@ import request,{apiBase,currentUser} from '@/utils/request'
 import {day,review,readBook,bookKey,lostSubjects,dueCount,practiceCard} from '@/utils/mistakes'
 import {makeReport} from '@/utils/studyReport'
 import MistakeCoach from '@/components/MistakeCoach.vue'
+import StudySearch from '@/components/StudySearch.vue'
+import {matches} from '@/utils/studyFilter'
 export default {
-  components:{MistakeCoach},
-  data:()=>({cloud:false,busy:false,photos:{},remaining:0,keyName:'',error:'',today:day(),cards:[],draft:null,options:[],selected:0,open:'',
+  components:{MistakeCoach,StudySearch},
+  data:()=>({query:'',cloud:false,busy:false,photos:{},remaining:0,keyName:'',error:'',today:day(),cards:[],draft:null,options:[],selected:0,open:'',
     reasons:['概念不清','审题遗漏','计算失误','思路受阻','其他'],tabs:['全部','待复习','已掌握'],filter:0,course:'全部科目'}),
   computed:{
     weak(){
@@ -84,7 +87,7 @@ export default {
       for(const card of this.cards){
         if(!card.due || !card.topic || (this.course!=='全部科目' && card.course!==this.course))continue
         const key=JSON.stringify([card.course,card.topic])
-        const item=topics.get(key)||{key,name:card.course+' · '+card.topic,count:0}
+        const item=topics.get(key)||{key,course:card.course,topic:card.topic,name:card.course+' · '+card.topic,count:0}
         item.count++
         topics.set(key,item)
       }
@@ -95,7 +98,7 @@ export default {
     due(){return dueCount(this.cards,this.today)},
     mastered(){return this.cards.filter(c=>!c.due).length},
     percent(){return this.cards.length?Math.round(this.mastered*100/this.cards.length):0},
-    visible(){return this.cards.filter(c=>(this.course==='全部科目'||c.course===this.course) &&
+    visible(){return this.cards.filter(c=>matches(this.query,c.course,c.topic,c.question,c.reason) && (this.course==='全部科目'||c.course===this.course) &&
       (!this.filter || (this.filter===1 ? c.due && c.due<=this.today : !c.due)))
       .sort((a,b)=>(a.due||'z').localeCompare(b.due||'z'))}
   },
@@ -106,6 +109,8 @@ export default {
     }else if(query.practice)this.fromPractice(query.practice);else if(query.examId)this.fromReport(query)},
   onShow(){this.today=day()},
   methods:{
+    search(value){this.query=value;this.open=''},
+    focusTopic(item){this.filter=0;this.course=item.course;this.search(item.topic)},
     warn(e){uni.showToast({title:e.message || '操作失败，请重试',icon:'none'})},
     checkAccount(){
       if(this.keyName!==bookKey(apiBase,currentUser()))throw Error('账号已切换，请重新进入')
@@ -122,6 +127,7 @@ export default {
       this.open=''
       this.photos={}
       this.course='全部科目'
+      this.query=''
       this.filter=0
       try{
         this.keyName=bookKey(apiBase,currentUser())
@@ -242,6 +248,7 @@ export default {
         this.draft=null
         this.today=day()
         this.course='全部科目'
+        this.query=''
         this.filter=0
       }
     },
@@ -281,4 +288,6 @@ export default {
 .tag{color:#244fc2;background:#edf3ff;padding:5px 9px;border-radius:8px;font-size:12px}
 .status{color:#ac4700;font-size:12px;flex-shrink:0}
 .card .row{flex-wrap:wrap;gap:6px}
+.banner .row button{white-space:nowrap;flex-shrink:0}
+@media(max-width:355px){.banner .row{font-size:12px;gap:4px}.banner .row button{font-size:12px;padding:0 8px}}
 </style>
