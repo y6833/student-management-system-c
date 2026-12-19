@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 104">
+  <defs>
+    <linearGradient id="face" x2=".7" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="#bddbff"/></linearGradient>
+    <linearGradient id="rim" x2=".3" y2="1"><stop stop-color="#9ddaff"/><stop offset="1" stop-color="#4972fc"/></linearGradient>
+  </defs>
+  <g transform="rotate(-14 56 55)">
+    <ellipse cx="58" cy="59" rx="39" ry="40" fill="#1731b1"/>
+    <ellipse cx="56" cy="56" rx="39" ry="40" fill="url(#rim)"/>
+    <ellipse cx="52" cy="53" rx="36" ry="38" fill="url(#face)"/>
+    <ellipse cx="52" cy="53" rx="25" ry="27" fill="none" stroke="#3761f9" stroke-width="9"/>
+    <ellipse cx="52" cy="53" rx="12" ry="13" fill="#ff812b"/>
+  </g>
+  <path d="M52 55 93 22" stroke="#162da6" stroke-opacity=".35" stroke-width="7" stroke-linecap="round"/>
+  <path d="M52 53 96 17" stroke="#ffb64f" stroke-width="5" stroke-linecap="round"/>
+  <path d="M81 29 82 16 101 2 99 15 113 17 94 31Z" fill="#ff812b"/>
+  <path d="M81 29 82 16 101 2 99 15Z" fill="#ffca69"/>
+  <path fill="#fff" d="M13 9 15 16 22 18 15 20 13 27 11 20 4 18 11 16ZM104 54 106 59 111 61 106 63 104 68 102 63 97 61 102 59Z"/>
+</svg>
